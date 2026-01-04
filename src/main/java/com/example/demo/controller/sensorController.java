@@ -1,0 +1,134 @@
+package com.example.demo.controller;
+import com.example.demo.util.GSONutils;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.example.demo.domain.JsonResult;
+import com.example.demo.pojo.Humiditysensordata;
+import com.example.demo.pojo.Temperatureandhumiditysensordata;
+import com.example.demo.pojo.waterData;
+import com.example.demo.service.SensorService;
+import io.swagger.annotations.ApiOperation;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseBody;
+
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+/**
+ * Created with IntelliJ IDEA.
+ *
+ * @Author: lozijy
+ * @Date: 2024/05/20/14:18
+ * @Description:
+ */
+@Controller
+//@RequestMapping指定路径名
+//@RequestMapping("/test")用这个来指定路径也是可以的
+
+@RequestMapping(value = "/sensors")
+public class sensorController {
+    public double[] handleTime(double[] array){
+        double[] res = new double[array.length];
+        LocalDateTime now = LocalDateTime.now();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH");
+        String format = now.format(formatter);
+        int index = Integer.parseInt(format)/2;
+        System.out.println("id"+index);
+        for (int i = 0; i < array.length-index; i++) {
+            res[i]=array[i+index];
+        }
+        for (int i = array.length-index ;i < array.length; i++) {
+            res[i]=array[i+index-array.length];
+        }
+        return res;
+    }
+    public void handleMul(double[] array){
+        for (int i = 0; i < array.length; i++) {
+            array[i]*=100;
+        }
+    }
+    @Autowired
+    private SensorService service;
+    @ApiOperation("查询水传感器历史数据")
+    @PostMapping ("/queryShui1")
+    @ResponseBody
+    public ResponseEntity<String> queryShui1() {
+        double[] dan = handleTime(service.get_Dan());
+        double[] P = handleTime(service.get_P());
+        ResponseEntity<String> stringResponseEntity = GSONutils.GsonDanConstructor(dan,P);
+        return stringResponseEntity;
+    }
+    @ApiOperation("查询水传感器历史数据")
+    @PostMapping ("/queryShui2")
+    @ResponseBody
+    public ResponseEntity<String> queryShui2() {
+        double[] Con = handleTime(service.get_Conductivity());
+        handleMul(Con);
+        ResponseEntity<String> stringResponseEntity = GSONutils.GsonConConstructor(Con);
+        return stringResponseEntity;
+    }
+    @ApiOperation("查询水传感器历史数据")
+    @PostMapping ("/queryShui3")
+    @ResponseBody
+    public ResponseEntity<String> queryShui3() {
+        double[] PH = handleTime(service.get_PH());
+        ResponseEntity<String> stringResponseEntity = GSONutils.GsonPHConstructor(PH);
+        return stringResponseEntity;
+    }
+    @ApiOperation("查询湿度传感器历史数据")
+    @PostMapping ("/queryShi")
+    @ResponseBody
+    public ResponseEntity<String> queryShi() throws SQLException {
+        double[] tuHu = handleTime(service.getTu_hu());
+        handleMul(tuHu);
+        double[] kongHu = handleTime(service.getKong_hu());
+        handleMul(kongHu);
+        ResponseEntity<String> stringResponseEntity = GSONutils.GsonConstructor(tuHu, kongHu,"湿度");
+        return stringResponseEntity;
+    }
+    @ApiOperation("查询空气传感器历史数据")
+    @PostMapping ("/queryWen")
+    @ResponseBody
+    public ResponseEntity<String> queryWen() {
+        double[] tu_wen = handleTime(service.getTu_wen());
+        double[] kong_wen = handleTime(service.getKong_wen());
+
+        ResponseEntity<String> stringResponseEntity = GSONutils.GsonConstructor(tu_wen, kong_wen,"温度");
+        return stringResponseEntity;
+    }
+
+
+
+    @ApiOperation("查询水传感器历史数据")
+    @GetMapping("/queryWater")
+    @ResponseBody
+    public JsonResult queryWater() {
+        List<waterData> data = service.queryWater();
+        return new JsonResult<>(data);
+    }
+
+    @ApiOperation("查询空气传感器历史数据")
+    @GetMapping("/queryTemper")
+    @ResponseBody
+    public JsonResult queryTemper() {
+        List<Temperatureandhumiditysensordata> data = service.queryTemper();
+        return new JsonResult<>(data);
+    }
+
+    @ApiOperation("查询土壤传感器历史数据")
+    @GetMapping("/queryHumidity")
+    @ResponseBody
+    public JsonResult queryHumidity() {
+        List<Humiditysensordata> data = service.queryHumidity();
+        return new JsonResult<>(data);
+    }
+}
